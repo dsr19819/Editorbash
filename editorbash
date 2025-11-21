@@ -1,0 +1,433 @@
+#!/bin/bash
+
+# === Definición de colores ===
+RED="\e[31m"
+GREEN="\e[32m"
+YELLOW="\e[33m"
+BLUE="\e[34m"
+MAGENTA="\e[35m"
+CYAN="\e[36m"
+BOLD="\e[1m"
+RESET="\e[0m"
+
+archivo="$1"
+touch "$archivo"
+copiado=""
+backup=""
+
+# === Función para guardar copia antes de cada operación ===
+guardar_backup() {
+  cp "$archivo" "$archivo.bak"
+  backup="$archivo.bak"
+}
+
+# === Menú principal ===
+menu() {
+  clear
+  echo -e "${CYAN}${BOLD}=== Editor de texto (bash avanzado) ===${RESET}"
+  echo -e "${YELLOW}Archivo:${RESET} ${GREEN}$archivo${RESET}"
+  echo "----------------------------------------"
+  echo -e "${MAGENTA}1)${RESET} Añadir espacios/tabuladores al inicio"
+  echo -e "${MAGENTA}2)${RESET} Añadir texto al final de línea"
+  echo -e "${MAGENTA}3)${RESET} Añadir texto delante de línea"
+  echo -e "${MAGENTA}4)${RESET} Insertar párrafos"
+  echo -e "${MAGENTA}5)${RESET} Borrar fragmento entre palabras (una línea)"
+  echo -e "${MAGENTA}6)${RESET} Borrar fragmento entre palabras (todas las líneas)"
+  echo -e "${MAGENTA}7)${RESET} Borrar una o varias líneas"
+  echo -e "${MAGENTA}8)${RESET} Buscar y reemplazar"
+  echo -e "${MAGENTA}9)${RESET} Contar espacios/tabuladores al inicio"
+  echo -e "${MAGENTA}10)${RESET} Copiar fragmento entre palabras"
+  echo -e "${MAGENTA}11)${RESET} Eliminar espacios/tabuladores al inicio"
+  echo -e "${MAGENTA}12)${RESET} Insertar párrafos entre líneas"
+  echo -e "${MAGENTA}13)${RESET} Insertar saltos de línea entre líneas"
+  echo -e "${MAGENTA}14)${RESET} Insertar texto entre dos palabras"
+  echo -e "${MAGENTA}15)${RESET} Pegar fragmento copiado"
+  echo -e "${MAGENTA}16)${RESET} Ver contenido numerado"
+  echo -e "${MAGENTA}17)${RESET} Ver contenido sin numerar"
+  echo -e "${MAGENTA}18)${RESET} Resaltar texto con estilo visual"
+  echo -e "${MAGENTA}19)${RESET} Insertar/eliminar espacios entre palabras"
+  echo -e "${MAGENTA}20)${RESET} Ayuda"
+  echo -e "${MAGENTA}21)${RESET} Insertar salto de línea entre dos palabras"
+  echo -e "${MAGENTA}22)${RESET} Insertar salto de línea antes de una línea"
+  echo -e "${MAGENTA}23)${RESET} Insertar salto de línea después de una línea"
+  echo -e "${MAGENTA}U)${RESET} ${RED}Deshacer última acción${RESET}"
+  echo -e "${MAGENTA}S)${RESET} ${BLUE}Estadísticas del archivo${RESET}"
+  echo -e "${MAGENTA}B)${RESET} ${CYAN}Buscar texto con resaltado${RESET}"
+  echo -e "${MAGENTA}24)${RESET} Salir"
+echo "----------------------------------------"
+  echo -e "${BLUE}${BOLD}--- Contenido actual del archivo ---${RESET}"
+  if [ -s "$archivo" ]; then
+    nl -ba "$archivo"
+  else
+    echo -e "${YELLOW}El archivo está vacío.${RESET}"
+  fi
+  echo "----------------------------------------"
+}
+
+# === Bucle principal ===
+while true; do
+  menu
+  read -p "Opción: " op
+  case $op in
+    1)
+      guardar_backup
+      read -p "Número de línea: " num
+      read -p "¿Espacios (s) o tabuladores (t)?: " tipo
+      read -p "¿Cuántos quieres añadir?: " cantidad
+      if [[ "$tipo" == "s" ]]; then
+        prefijo=$(printf '%*s' "$cantidad" "")
+      else
+        prefijo=$(printf '%.0s\t' $(seq 1 "$cantidad"))
+      fi
+      sed -i "${num}s/^/$prefijo/" "$archivo"
+      echo -e "${GREEN}Se añadieron $cantidad ${tipo} en la línea $num.${RESET}"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    2)
+      guardar_backup
+      read -e -p "Número de línea: " num
+      read -e -p "Texto a añadir: " texto
+      sed -i "${num}s/$/ $(echo -e "$texto")/" "$archivo"
+      echo -e "${GREEN}Texto añadido al final de la línea $num.${RESET}"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    3)
+      guardar_backup
+      read -e -p "Número de línea: " num
+      read -e -p "Texto a insertar delante: " texto
+      sed -i "${num}s/^/$(echo -e "$texto ")/" "$archivo"
+      echo -e "${GREEN}Texto insertado delante de la línea $num.${RESET}"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    4)
+      guardar_backup
+      echo "Escribe tu texto (varias líneas). Pulsa Ctrl+D para terminar:"
+      tmp=$(mktemp)
+      cat > "$tmp"
+      echo >> "$tmp"
+      cat "$tmp" >> "$archivo"
+      rm "$tmp"
+      echo -e "${GREEN}Texto insertado como párrafo.${RESET}"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    5)
+      guardar_backup
+      read -p "Número de línea: " num
+      read -p "Palabra inicio: " ini
+      read -p "Palabra fin: " fin
+      sed -i "${num}s/\($ini\)[^$fin]*\($fin\)/\1\2/" "$archivo"
+      echo -e "${GREEN}Fragmento borrado entre '$ini' y '$fin' en la línea $num.${RESET}"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    6)
+      guardar_backup
+      read -p "Palabra inicio: " ini
+      read -p "Palabra fin: " fin
+      sed -i "s/\($ini\)[^$fin]*\($fin\)/\1\2/g" "$archivo"
+      echo -e "${GREEN}Fragmentos borrados entre '$ini' y '$fin' en todas las líneas.${RESET}"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    7)
+      guardar_backup
+      read -p "Número de línea o rango (ej. 4 o 3-5): " rango
+      if [[ "$rango" == *"-"* ]]; then
+        ini=$(echo "$rango" | cut -d'-' -f1)
+        fin=$(echo "$rango" | cut -d'-' -f2)
+        sed -i "${ini},${fin}d" "$archivo"
+        echo -e "${GREEN}Se borraron las líneas de la $ini a la $fin.${RESET}"
+      else
+        sed -i "${rango}d" "$archivo"
+        echo -e "${GREEN}Se borró la línea $rango.${RESET}"
+      fi
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    8)
+      guardar_backup
+      read -p "Buscar: " buscar
+      read -p "Reemplazar por: " reemplazo
+      sed -i "s/$buscar/$reemplazo/g" "$archivo"
+      echo -e "${GREEN}Se reemplazó '$buscar' por '$reemplazo' en todo el archivo.${RESET}"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+
+9)
+  read -p "Número de línea a analizar: " num
+  linea=$(sed -n "${num}p" "$archivo")
+
+  # Contar espacios iniciales (solo ' ')
+  espacios=$(echo "$linea" | sed -E 's/^([ ]*).*$/\1/' | tr -d '\n' | wc -c)
+
+  # Contar tabuladores iniciales (solo '\t')
+  tabuladores=$(echo "$linea" | sed -E 's/^(\t*).*$/\1/' | tr -d '\n' | wc -c)
+
+  echo "Línea $num tiene:"
+  echo " - $espacios espacios al inicio"
+  echo " - $tabuladores tabuladores al inicio"
+  read -p "Pulsa Enter para volver al menú..."
+  ;;
+
+
+    10)
+      read -p "Palabra inicio: " ini
+      read -p "Palabra fin: " fin
+      copiado=$(grep -oP "$ini\K.*?(?=$fin)" "$archivo" | head -n 1)
+      echo "Copiado: $copiado"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    11)
+      guardar_backup
+      read -p "Número de línea: " num
+      read -p "¿Eliminar espacios (s) o tabuladores (t)?: " tipo
+      read -p "¿Cuántos quieres eliminar?: " cantidad
+      if [[ "$tipo" == "s" ]]; then
+        patron="^$(printf '%*s' "$cantidad" "")"
+      else
+        patron="^$(printf '%.0s\t' $(seq 1 "$cantidad"))"
+      fi
+      sed -i "${num}s/$patron//" "$archivo"
+      echo -e "${GREEN}Se eliminaron $cantidad ${tipo} en la línea $num.${RESET}"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    12)
+      guardar_backup
+      read -p "Insertar párrafos después de línea: " num
+      echo "Escribe el texto a insertar. Pulsa Ctrl+D para terminar:"
+      tmp=$(mktemp)
+      cat > "$tmp"
+      echo >> "$tmp"
+      sed -i "$((num+1))r $tmp" "$archivo"
+      rm "$tmp"
+      echo -e "${GREEN}Se insertaron párrafos después de la línea $num.${RESET}"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    13)
+      guardar_backup
+      read -p "Insertar saltos después de línea: " num
+      read -p "¿Cuántos saltos de línea quieres insertar?: " cantidad
+      tmp=$(mktemp)
+      for ((i=0; i<cantidad; i++)); do
+        echo "" >> "$tmp"
+      done
+      sed -i "$((num))r $tmp" "$archivo"
+      rm "$tmp"
+      echo -e "${GREEN}Se han insertado $cantidad saltos de línea después de la línea $num.${RESET}"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    14)
+      guardar_backup
+      read -p "Número de línea: " num
+      read -p "Palabra inicio: " ini
+      read -p "Palabra fin: " fin
+      read -p "¿Quieres insertar un salto de línea entre ellas? (s/n): " salto
+      if [[ "$salto" == "s" ]]; then
+        sed -i "${num}s/\($ini\)\(.*\)\($fin\)/\1\\
+\2\3/" "$archivo"
+        echo -e "${GREEN}Se ha insertado un salto de línea entre '$ini' y '$fin' en la línea $num.${RESET}"
+      else
+        read -e -p "Texto a insertar entre ellas: " insertar
+        sed -i "${num}s/\($ini\)\(.*\)\($fin\)/\1$insertar\2\3/" "$archivo"
+        echo -e "${GREEN}Se ha insertado el texto entre '$ini' y '$fin' en la línea $num.${RESET}"
+      fi
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    15)
+      guardar_backup
+      if [ -n "$copiado" ]; then
+        read -p "Número de línea destino: " num
+        read -p "Palabra donde pegar: " palabra
+        sed -i "${num}s/$palabra/&$copiado/" "$archivo"
+        echo -e "${GREEN}Fragmento copiado pegado en la línea $num.${RESET}"
+      else
+        echo -e "${RED}No hay fragmento copiado.${RESET}"
+      fi
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    16)
+      clear
+      echo -e "${BLUE}${BOLD}--- Contenido numerado ---${RESET}"
+      if [ -s "$archivo" ]; then
+        nl -ba "$archivo"
+      else
+        echo -e "${YELLOW}El archivo está vacío.${RESET}"
+      fi
+      echo
+      read -r -p "Pulsa Enter para volver al menú..."
+      ;;
+    17)
+      clear
+      echo -e "${BLUE}${BOLD}--- Contenido sin numerar ---${RESET}"
+      if [ -s "$archivo" ]; then
+        cat "$archivo"
+      else
+        echo -e "${YELLOW}El archivo está vacío.${RESET}"
+      fi
+      echo
+      read -r -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    18)
+      guardar_backup
+      read -p "Número de línea: " num
+      read -p "Texto exacto a resaltar: " texto
+
+      echo -e "${BLUE}${BOLD}--- Estilos disponibles ---${RESET}"
+      echo "  1) Negro         (texto)"
+      echo "  2) Rojo          (texto)"
+      echo "  3) Verde         (texto)"
+      echo "  4) Amarillo      (texto)"
+      echo "  5) Azul          (texto)"
+      echo "  6) Magenta       (texto)"
+      echo "  7) Cyan          (texto)"
+      echo "  8) Blanco        (texto)"
+      echo "  9) Fondo negro"
+      echo " 10) Fondo rojo"
+      echo " 11) Fondo verde"
+      echo " 12) Fondo amarillo"
+      echo " 13) Fondo azul"
+      echo " 14) Fondo magenta"
+      echo " 15) Fondo cyan"
+      echo " 16) Fondo blanco"
+      echo " 17) Negrita"
+      echo " 18) Subrayado"
+      echo " 19) Invertido"
+      echo " 20) Reset (quitar estilos)"
+
+      read -p "Elige estilo (1-20): " estilo
+      case $estilo in
+         1) code="\e[30m" ;;
+         2) code="\e[31m" ;;
+         3) code="\e[32m" ;;
+         4) code="\e[33m" ;;
+         5) code="\e[34m" ;;
+         6) code="\e[35m" ;;
+         7) code="\e[36m" ;;
+         8) code="\e[37m" ;;
+         9) code="\e[40m" ;;
+         10) code="\e[41m" ;;
+         11) code="\e[42m" ;;
+         12) code="\e[43m" ;;
+         13) code="\e[44m" ;;
+         14) code="\e[45m" ;;
+         15) code="\e[46m" ;;
+         16) code="\e[47m" ;;
+         17) code="\e[1m" ;;
+         18) code="\e[4m" ;;
+         19) code="\e[7m" ;;
+         20) code="\e[0m" ;;
+         *) echo -e "${RED}Estilo no válido.${RESET}"; read -p "Pulsa Enter para volver al menú..."; continue ;;
+      esac
+
+      esc_code=$(echo -e "$code")
+      reset_code=$(echo -e "\e[0m")
+      sed -i "${num}s|$texto|${esc_code}${texto}${reset_code}|" "$archivo"
+
+      echo -e "${GREEN}Texto resaltado en la línea ${num}.${RESET}"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    19)
+      guardar_backup
+      read -p "Número de línea: " num
+      read -p "Primer fragmento (antes del espacio): " frag1
+      read -p "Segundo fragmento (después del espacio): " frag2
+      read -p "¿Qué quieres hacer? (i = insertar espacios, e = eliminar espacios): " accion
+
+      if [[ "$accion" == "i" ]]; then
+        read -p "¿Cuántos espacios quieres insertar entre ellos?: " cantidad
+        espacios=$(printf '%*s' "$cantidad" "")
+        sed -i "${num}s|$frag1[[:space:]]*$frag2|$frag1$espacios$frag2|" "$archivo"
+        echo -e "${GREEN}Espacios insertados entre '$frag1' y '$frag2'.${RESET}"
+      elif [[ "$accion" == "e" ]]; then
+        sed -i "${num}s|$frag1[[:space:]]\+$frag2|$frag1$frag2|" "$archivo"
+        echo -e "${GREEN}Espacios eliminados entre '$frag1' y '$frag2'.${RESET}"
+      else
+        echo -e "${RED}Acción no válida. Usa 'i' para insertar o 'e' para eliminar.${RESET}"
+      fi
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    20)
+      echo -e "${BLUE}${BOLD}🆘 Ayuda del editor:${RESET}"
+      echo -e "${CYAN}- Usa números para elegir opciones.${RESET}"
+      echo -e "${CYAN}- El archivo se guarda automáticamente tras cada operación.${RESET}"
+      echo -e "${CYAN}- Puedes deshacer la última acción con la opción U.${RESET}"
+      echo -e "${CYAN}- Usa S para ver estadísticas y B para buscar con resaltado.${RESET}"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    21)
+      guardar_backup
+      read -p "Número de línea: " num
+      read -p "Palabra antes del salto: " ini
+      read -p "Palabra después del salto: " fin
+      sed -i "${num}s/\($ini\)[[:space:]]*\($fin\)/\1\\
+\2/" "$archivo"
+      ;;
+    22)
+      guardar_backup
+      read -p "Número de línea donde insertar antes: " num
+      tmp=$(mktemp)
+      head -n $((num - 1)) "$archivo" > "$tmp"
+      echo "" >> "$tmp"
+      tail -n +$((num)) "$archivo" >> "$tmp"
+      mv "$tmp" "$archivo"
+      ;;
+    23)
+      guardar_backup
+      read -p "Número de línea donde insertar después: " num
+      tmp=$(mktemp)
+      head -n "$num" "$archivo" > "$tmp"
+      echo "" >> "$tmp"
+      tail -n +$((num + 1)) "$archivo" >> "$tmp"
+      mv "$tmp" "$archivo"
+      ;;
+
+    U)
+      if [ -n "$backup" ]; then
+        mv "$backup" "$archivo"
+        echo -e "${GREEN}Última acción deshecha.${RESET}"
+      else
+        echo -e "${RED}No hay acción para deshacer.${RESET}"
+      fi
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    24)
+      echo -e "${RED}Saliendo del editor...${RESET}"
+      break
+      ;;
+
+    *)
+      echo -e "${RED}Opción inválida.${RESET}"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+S)
+      echo -e "${BLUE}${BOLD}--- Estadísticas del archivo ---${RESET}"
+      wc "$archivo"
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+    B)
+      read -p "Texto a buscar: " buscar
+      echo -e "${YELLOW}Resultados:${RESET}"
+      grep --color=always -n "$buscar" "$archivo" || echo "No encontrado."
+      read -p "Pulsa Enter para volver al menú..."
+      ;;
+
+  esac
+done
